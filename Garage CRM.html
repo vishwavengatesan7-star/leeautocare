@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Garage CRM</title>
+<meta name="claude:search" content="A simple CRM for an automobile garage. Manage customers and their vehicles, a parts stock list with import from CSV or Excel, red alerts when a part falls below 5, job cards that use parts, and downloadable PDF bills in rupees, including bills made by importing an item list. Names of the garage and tabs can be changed. Similar to a workshop management or garage billing tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--tx:#17202a;--mu:#5d6b79;--bd:#d6dde4;--ac:#0b5c8a;--on:#fff;--ok:#16794a;--bad:#b3261e;--okb:#dff3e8;--badb:#fde4e1;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--card:#1a232c;--tx:#e8eef3;--mu:#93a3b2;--bd:#2c3945;--ac:#5db4e8;--on:#08141c;--ok:#5fd09a;--bad:#ff8f86;--okb:#16352a;--badb:#3d1c19;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--card:#1a232c;--tx:#e8eef3;--mu:#93a3b2;--bd:#2c3945;--ac:#5db4e8;--on:#08141c;--ok:#5fd09a;--bad:#ff8f86;--okb:#16352a;--badb:#3d1c19;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--bd);padding:12px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+h1{font:700 22px "Barlow Semi Condensed",Barlow,sans-serif;margin:0}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--mu);font:600 15px Barlow,sans-serif;padding:8px 12px;border-radius:6px;cursor:pointer}
+nav button.on{background:var(--ac);color:var(--on)}
+main{max-width:980px;margin:0 auto;padding:16px}
+h2{font:700 20px "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:16px}
+.card.al{border-color:var(--bad);background:var(--badb)}
+.card.nt{border-color:var(--ok);background:var(--okb)}
+.bn{background:var(--badb);border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px 14px}
+.stat.red{border-color:var(--bad)}.stat.red b{color:var(--bad)}
+.stat b{display:block;font:700 28px "Barlow Semi Condensed",Barlow,sans-serif}
+.stat span{color:var(--mu);font-size:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:block;font-size:14px;color:var(--mu);font-weight:500}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:8px 10px;margin-top:3px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.btn{background:var(--ac);color:var(--on);border:0;border-radius:6px;font:600 15px Barlow,sans-serif;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+label.btn{width:auto;color:var(--on);margin:0}
+.btn.g{background:none;color:var(--tx);border:1px solid var(--bd)}
+.btn.d{background:none;color:var(--bad);border:1px solid var(--bd)}
+.btn.d.arm{background:var(--bad);color:var(--on)}
+.btn.s{padding:4px 10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+th{font-weight:600;color:var(--mu);font-size:14px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:600}
+.ok{background:var(--okb);color:var(--ok)}.out{background:var(--badb);color:var(--bad)}.rd{color:var(--bad)}
+.empty,.mu{color:var(--mu)}.empty{padding:12px 0}
+.q{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sp{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.sp input{max-width:260px;margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{background:var(--bg);border:1px solid var(--bd);border-radius:99px;padding:3px 6px 3px 10px;font-size:14px}
+.chip button{background:none;border:0;color:var(--bad);cursor:pointer;font-size:16px}
+</style><style id="bs"></style></head><body>
+<header><h1 id="t">Garage CRM</h1><nav id="nav"></nav></header>
+<main><div id="bn"></div><div id="m"></div></main>
+<script>
+var K='garage-crm-v1',LOW=5,S={customers:[],stock:[],jobs:[],log:[],seq:0,set:{},auth:[]},view='dash',armed='',draft=[],cq='',sq='',lq='',ec='',es='',bid='',msg='',DL=null,qb=newQB();
+try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+S.log=S.log||[];S.auth=S.auth||[];S.set=S.set||{};S.set.tabs=S.set.tabs||{};S.seq=S.seq||0;S.qseq=S.qseq||0;
+if(!S.log.length)S.jobs.forEach(j=>{var c=S.customers.find(x=>x.id===j.cid)||{};j.parts.forEach(d=>S.log.push({id:uid(),jid:j.id,date:j.date,name:d.name,qty:d.qty,reg:c.reg||'',cname:c.name||'',work:j.work}))});
+S.jobs.forEach(j=>{if(!j.no)j.no=++S.seq});
+try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+var BCSS='.bill{background:#fff;color:#111;border:1px solid #ccd;padding:20px;max-width:720px;margin:0 auto;font:15px/1.4 Barlow,Arial,sans-serif}.bill h3{margin:0 0 4px;font-size:22px}.bh,.bm{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}.br{text-align:right}.bill small{color:#666}.bill table{min-width:0;width:100%;border-collapse:collapse;margin-top:8px}.bill th,.bill td{border-bottom:1px solid #ddd;padding:7px 6px;text-align:left;color:#111}.bill th{color:#555;font-size:13px}.bill .n{text-align:right}.bill .tt td{font-weight:700;font-size:17px;border-bottom:2px solid #111}.bf{color:#666;margin:16px 0 0;font-size:14px}';
+document.getElementById('bs').textContent=BCSS;
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function inr(n){return '₹'+(Number(n)||0).toLocaleString('en-IN')}
+function $(id){return document.getElementById(id)}
+function val(id){return $(id).value.trim()}
+function cust(id){return S.customers.find(c=>c.id===id)}
+function part(id){return S.stock.find(p=>p.id===id)}
+function gname(){return S.set.garage||'Garage CRM'}
+function pad(n){return ('000'+n).slice(-4)}
+function lows(){return S.stock.filter(p=>p.qty<LOW)}
+function jobTotal(j){return (Number(j.labour)||0)+j.parts.reduce((a,p)=>a+p.qty*p.price,0)}
+function del(id,fn){if(armed===id){armed='';fn()}else{armed=id;render()}}
+function dbtn(a,id,extra){return `<button class="btn d s${armed===id?' arm':''}" data-a="${a}" data-id="${id}">${armed===id?'Tap to confirm':'Delete'}</button>`}
+var tabs=[['dash','Overview'],['cust','Customers'],['stock','Stock'],['jobs','Job cards'],['qb','Import bill'],['set','Settings']];
+function tn(k){var t=tabs.find(x=>x[0]===k);return k==='set'?'Settings':(S.set.tabs[k]||t[1])}
+function note(){return msg?`<div class="card nt">${esc(msg)}</div>`:''}
+function render(){
+  $('t').textContent=gname();document.title=gname();
+  $('nav').innerHTML=tabs.map(t=>`<button data-go="${t[0]}" class="${view===t[0]||(view==='bill'&&t[0]==='jobs')||(view==='qbprev'&&t[0]==='qb')?'on':''}">${esc(tn(t[0]))}</button>`).join('');
+  var L=lows();
+  $('bn').innerHTML=(L.length&&view!=='dash')?`<div class="bn"><span><b>${L.length} part${L.length>1?'s':''} below ${LOW} in stock:</b> ${esc(L.slice(0,4).map(p=>p.name).join(', '))}${L.length>4?' and more':''}</span><button class="btn s" data-go="dash">Notify owners</button></div>`:'';
+  $('m').innerHTML=({dash:vDash,cust:vCust,stock:vStock,jobs:vJobs,bill:vBill,qb:vQB,qbprev:vQBPrev,set:vSet})[view]();
+  if(view==='jobs')drawDraft();
+}
+/* Overview */
+function phoneD(p){var d=String(p||'').replace(/\D/g,'');return d.length===10?'91'+d:d}
+function alertMsg(){return gname()+' - low stock alert (below '+LOW+'):\n'+lows().map(p=>'- '+p.name+(p.sku?' ('+p.sku+')':'')+': '+p.qty+' left').join('\n')+'\nPlease arrange a reorder.'}
+function alertCard(){var L=lows();if(!L.length)return '';var m=alertMsg(),em=esc(encodeURIComponent(m));
+  return `<div class="card al"><h2>Low stock: below ${LOW}</h2><div class="tw"><table><tr><th>Part</th><th>Code</th><th>In stock</th></tr>${L.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.sku)}</td><td class="rd"><b>${p.qty}</b></td></tr>`).join('')}</table></div>
+  <h2 style="margin-top:14px">Notify authorised persons</h2>${S.auth.length?S.auth.map(a=>`<div class="sp"><span>${esc(a.name)}</span><span class="q">${a.phone?`<a class="btn s" target="_blank" rel="noopener" href="https://wa.me/${phoneD(a.phone)}?text=${em}">WhatsApp</a>`:''}${a.email?`<a class="btn g s" href="mailto:${esc(a.email)}?subject=${esc(encodeURIComponent(gname()+' low stock alert'))}&amp;body=${em}">Email</a>`:''}</span></div>`).join(''):`<div class="empty">No authorised persons yet. <button class="btn g s" data-go="set">Add in Settings</button></div>`}
+  <label>Message<textarea id="am" rows="4" readonly>${esc(m)}</textarea></label><button class="btn g s" data-a="copyMsg" style="margin-top:8px">Copy message</button>
+  <p class="mu">This page can’t send messages by itself. Each button opens WhatsApp or your email app with the alert ready to send.</p></div>`}
+function vDash(){
+  var open=S.jobs.filter(j=>j.status!=='Done'),L=lows(),rev=S.jobs.filter(j=>j.status==='Done').reduce((a,j)=>a+jobTotal(j),0);
+  return `<div class="grid"><div class="stat"><b>${S.customers.length}</b><span>${esc(tn('cust'))}</span></div><div class="stat"><b>${open.length}</b><span>Open jobs</span></div><div class="stat${L.length?' red':''}"><b>${L.length}</b><span>Parts below ${LOW}</span></div><div class="stat"><b>${inr(rev)}</b><span>Billed on finished jobs</span></div></div>`+alertCard()+
+  `<div class="card"><h2>Open jobs</h2>${open.length?`<div class="tw"><table><tr><th>Vehicle</th><th>Customer</th><th>Work</th><th>Status</th></tr>${open.map(j=>{var c=cust(j.cid)||{};return `<tr><td>${esc(c.reg)}</td><td>${esc(c.name)}</td><td>${esc(j.work)}</td><td>${esc(j.status)}</td></tr>`}).join('')}</table></div>`:'<div class="empty">No open jobs. Create one in Job cards.</div>'}</div>`;
+}
+/* Customers */
+function custForm(){var e=cust(ec)||{};
+  return `<div class="card"><h2>${ec?'Edit customer':'Add customer'}</h2><div class="row"><label>Name<input id="cn" value="${esc(e.name)}"></label><label>Phone<input id="cp" inputmode="tel" value="${esc(e.phone)}"></label><label>Vehicle number<input id="cr" placeholder="TN 32 AB 1234" value="${esc(e.reg)}"></label><label>Make and model<input id="cm" value="${esc(e.model)}"></label><label>Notes<input id="cx" value="${esc(e.notes)}"></label><div class="q"><button class="btn" data-a="saveCust">${ec?'Save changes':'Save customer'}</button>${ec?'<button class="btn g" data-a="cancelEdit">Cancel</button>':''}</div></div></div>`}
+function vCust(){return custForm()+`<div class="card"><div class="sp"><h2>${esc(tn('cust'))}</h2><input id="cs" placeholder="Search name, phone or vehicle" value="${esc(cq)}"></div><div id="cl">${custList()}</div></div>`}
+function custList(){var q=cq.toLowerCase(),L=S.customers.filter(c=>(c.name+c.phone+c.reg+c.model).toLowerCase().includes(q));
+  if(!L.length)return `<div class="empty">${S.customers.length?'No match.':'No customers yet. Add the first one above.'}</div>`;
+  return `<div class="tw"><table><tr><th>Name</th><th>Phone</th><th>Vehicle</th><th>Jobs</th><th>Notes</th><th></th></tr>${L.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.reg)}<br><small>${esc(c.model)}</small></td><td>${S.jobs.filter(j=>j.cid===c.id).length}</td><td>${esc(c.notes)}</td><td><button class="btn g s" data-a="editCust" data-id="${c.id}">Edit</button> ${dbtn('delCust',c.id)}</td></tr>`).join('')}</table></div>`}
+/* Stock */
+function stockForm(){var e=part(es)||{};
+  return `<div class="card"><h2>${es?'Edit part':'Add part manually'}</h2><div class="row"><label>Part name<input id="sn" value="${esc(e.name)}"></label><label>Part code<input id="sk" value="${esc(e.sku)}"></label><label>Quantity<input id="sq" type="number" min="0" value="${e.qty==null?'':e.qty}"></label><label>Price (₹)<input id="sp" type="number" min="0" value="${e.price==null?'':e.price}"></label><div class="q"><button class="btn" data-a="saveStock">${es?'Save changes':'Save part'}</button>${es?'<button class="btn g" data-a="cancelStock">Cancel</button>':''}</div></div></div>`}
+function vStock(){
+  return note()+stockForm()+`<div class="card"><h2>Import stock</h2><p class="mu" style="margin-top:0">Choose a CSV or Excel file with columns: Part name, Part code, Quantity, Price. Parts that already exist (same code or name) get the quantity added.</p><div class="q"><label class="btn fl">Import stock file<input id="imp" type="file" accept=".csv,.xlsx,.xls" hidden></label><button class="btn g" data-a="dlSample">Download sample file</button></div></div>`+
+  `<div class="card"><div class="sp"><h2>${esc(tn('stock'))}</h2><input id="ss" placeholder="Search part or code" value="${esc(sq)}"></div><div id="sl">${stockList()}</div></div>`+logCard();
+}
+function stockList(){var q=sq.toLowerCase(),L=S.stock.filter(p=>(p.name+p.sku).toLowerCase().includes(q));
+  if(!L.length)return `<div class="empty">${S.stock.length?'No match.':'No parts yet. Add one above or import a file.'}</div>`;
+  return `<div class="tw"><table><tr><th>Part</th><th>Code</th><th>Price</th><th>Quantity</th><th>Level</th><th></th></tr>${L.map(p=>{var t=p.qty<=0?'<span class="tag out">Out of stock</span>':p.qty<LOW?`<span class="tag out">Below ${LOW}</span>`:'<span class="tag ok">Good</span>';
+  return `<tr><td>${esc(p.name)}</td><td>${esc(p.sku)}</td><td>${inr(p.price)}</td><td><div class="q"><button class="btn g s" data-a="adj" data-id="${p.id}" data-d="-1" aria-label="Remove one">−</button><b class="${p.qty<LOW?'rd':''}">${p.qty}</b><button class="btn g s" data-a="adj" data-id="${p.id}" data-d="1" aria-label="Add one">+</button></div></td><td>${t}</td><td><button class="btn g s" data-a="editStock" data-id="${p.id}">Edit</button> ${dbtn('delStock',p.id)}</td></tr>`}).join('')}</table></div>`}
+function logCard(){return `<div class="card"><div class="sp"><h2>Parts used in services</h2><input id="ls" placeholder="Search vehicle, customer or part" value="${esc(lq)}"></div><div id="ll">${logList()}</div></div>`}
+function logList(){var q=lq.toLowerCase(),L=S.log.filter(l=>(l.name+l.reg+l.cname+l.work).toLowerCase().includes(q)).reverse();
+  if(!L.length)return `<div class="empty">${S.log.length?'No match.':'Parts used on job cards will be listed here.'}</div>`;
+  return `<div class="tw"><table><tr><th>Date</th><th>Part</th><th>Qty</th><th>Vehicle</th><th>Customer</th><th>Service</th></tr>${L.map(l=>`<tr><td>${esc(l.date)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${esc(l.reg)}</td><td>${esc(l.cname)}</td><td>${esc(l.work)}</td></tr>`).join('')}</table></div>`}
+/* Import */
+function csvAoa(t){var rows=[],row=[],f='',q=false,i,c;t=t.replace(/^\uFEFF/,'');
+  for(i=0;i<t.length;i++){c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows}
+function parseCSV(t){var rows=csvAoa(t),h=rows.shift()||[];return rows.filter(r=>r.join('').trim()).map(r=>{var o={};h.forEach((k,j)=>{o[k]=r[j]});return o})}
+function pick(o,names){for(var k in o){if(names.includes(String(k).toLowerCase().replace(/[^a-z0-9]/g,'')))return o[k]}return ''}
+function applyRows(rows){var a=0,u=0,s=0;
+  rows.forEach(o=>{var n=String(pick(o,['name','partname','part','item','itemname'])).trim();if(!n){s++;return}
+    var sku=String(pick(o,['code','partcode','sku','partno','partnumber'])).trim(),q=parseInt(pick(o,['quantity','qty','stock']),10)||0,pr=parseFloat(pick(o,['price','rate','mrp','cost']));
+    var p=S.stock.find(x=>(sku&&x.sku&&x.sku.toLowerCase()===sku.toLowerCase())||x.name.toLowerCase()===n.toLowerCase());
+    if(p){p.qty+=q;if(!isNaN(pr))p.price=pr;if(sku&&!p.sku)p.sku=sku;u++}else{S.stock.push({id:uid(),name:n,sku:sku,qty:q,price:isNaN(pr)?0:pr});a++}});
+  msg=`Import finished: ${a} added, ${u} updated, ${s} skipped (no part name).`;save();render()}
+function doImport(f){if(!f)return;var ext=f.name.split('.').pop().toLowerCase(),rd=new FileReader();
+  rd.onerror=()=>{msg='That file could not be read.';render()};
+  if(ext==='csv'||ext==='txt'){rd.onload=()=>applyRows(parseCSV(rd.result));rd.readAsText(f)}
+  else if(window.XLSX){rd.onload=()=>{try{var wb=XLSX.read(rd.result,{type:'array'});applyRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}))}catch(e){msg='That Excel file could not be read. Save it as CSV and try again.';render()}};rd.readAsArrayBuffer(f)}
+  else{msg='The Excel reader did not load. Save the sheet as CSV and import that instead.';render()}}
+function dl(name,data,done){if(!DL){msg='Downloads are not available in this view. Open the page in claude.ai to save files.';render();return}
+  DL.save({filename:name,data:data}).then(()=>{if(done)done()}).catch(e=>{if(e&&e.code!=='declined'){msg='The file could not be saved ('+(e.code||'error')+').';render()}})}
+/* Quick bill: import items and make a PDF in the garage's invoice format */
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function newQB(){return {cid:'',name:'',phone:'',model:'',reg:'',km:'',no:'',date:todayISO(),pay:'',adv:0,disc:0,gst:0,qr:true,items:[]}}
+function dmyToISO(t){var m=String(t||'').match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''}
+function fmtDate(iso){var m=String(iso||'').match(/^(\d{4})-(\d\d)-(\d\d)$/);return m?m[3]+'/'+m[2]+'/'+m[1]:String(iso||'')}
+function fyOf(iso){var m=String(iso||'').match(/^(\d{4})-(\d\d)/),y=m?+m[1]:new Date().getFullYear(),mo=m?+m[2]:new Date().getMonth()+1;return mo>=4?y+'-'+(y+1):(y-1)+'-'+y}
+function defNo(){return (S.set.pfx||'INV-')+(S.qseq+1)}
+function fmt(n){return (Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function calc(x,def){var g=(x.gst!=null&&x.gst!=='')?+x.gst:(+def||0),amt=x.qty*x.rate,h=amt*g/200;return {amt:amt,sg:h,cg:h,tax:2*h,val:amt+2*h}}
+function sumVal(items,def){return items.reduce((a,x)=>a+calc(x,def).val,0)}
+function qbSum(){var t=sumVal(qb.items,qb.gst);return `<span>Total <b>${inr(t)}</b></span><span>Advance ${inr(qb.adv)}</span><span>Discount ${inr(qb.disc)}</span><span>Balance <b>${inr(t-qb.adv-qb.disc)}</b></span>`}
+var UPIRE=/^[\w.\-]{2,}@[A-Za-z][\w.\-]*$/;
+function qbBill(){return {no:qb.no||defNo(),year:fyOf(qb.date),date:fmtDate(qb.date),cust:{name:qb.name,phone:qb.phone},veh:{model:qb.model,reg:qb.reg,km:qb.km},items:qb.items,gst:qb.gst,pay:qb.pay,adv:qb.adv,disc:qb.disc,qr:qb.qr}}
+function balOf(b){return sumVal(b.items,b.gst)-(Number(b.adv)||0)-(Number(b.disc)||0)}
+function qrInfo(b){var bal=balOf(b),ok=S.set.upi&&UPIRE.test(S.set.upi),amt=(Math.round(bal*100)/100).toFixed(2);
+  var url=ok&&bal>0?'upi://pay?pa='+S.set.upi+'&pn='+encodeURIComponent(gname())+'&am='+amt+'&cu=INR&tn='+encodeURIComponent('Invoice '+b.no):'';
+  return {bal:bal,amt:amt,url:url,mode:url?'upi':(S.set.qr?'img':''),bad:!!S.set.upi&&!ok}}
+function qrMods(t){try{var q=qrcode(0,'M');q.addData(t);q.make();var n=q.getModuleCount(),m=[],r,c;for(r=0;r<n;r++){m.push([]);for(c=0;c<n;c++)m[r].push(q.isDark(r,c))}return m}catch(e){return null}}
+function qrSVG(m,px){var p='';m.forEach((r,i)=>r.forEach((d,j)=>{if(d)p+='M'+(j+2)+' '+(i+2)+'h1v1h-1z'}));var n=m.length+4;
+  return `<svg viewBox="0 0 ${n} ${n}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="UPI payment QR"><rect width="${n}" height="${n}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
+function savePDF(b,done){
+  if(!window.jspdf||!window.jspdf.jsPDF){msg='The PDF maker did not load. Check your internet connection and reload.';render();return}
+  var d=new jspdf.jsPDF(),W=210,M=10,c=b.cust||{},v=b.veh||{},st=S.set,y=16;
+  d.setFont('helvetica','bold');d.setFontSize(18);d.text(gname().toUpperCase(),W/2,y,{align:'center'});
+  d.setFontSize(9);y=22;
+  [[st.tag,1],[st.addr,0],[st.mail?'E mail ID- '+st.mail:'',0],[st.phone?'MOBILE NO: '+st.phone:'',0]].forEach(t=>{if(!t[0])return;d.setFont('helvetica',t[1]?'bold':'normal');d.text(t[0],W/2,y,{align:'center',maxWidth:W-2*M});y+=5});
+  y+=1;d.setDrawColor(120);d.line(M,y,W-M,y);y+=6;d.setFontSize(10);
+  d.setFont('helvetica','bold');d.text('TO:',M,y);d.text(b.year||'',W-M,y,{align:'right'});
+  d.text(c.name||'',M,y+6);d.setFont('helvetica','normal');if(c.phone)d.text(String(c.phone),M,y+11);
+  var rt=[];if(st.gstin)rt.push('GSTIN: '+st.gstin);rt.push('INVOICE NO : '+b.no);rt.push('DATE : '+b.date);if(b.pay)rt.push('PAYMENT MODE : '+b.pay);if(st.pay)rt.push(st.pay);
+  rt.forEach((t,i)=>d.text(t,W/2+8,y+i*5));
+  y+=Math.max(rt.length*5+2,14)+2;d.line(M,y,W-M,y);y+=6;
+  d.text('VEHICLE MODEL : '+(v.model||''),M,y);d.text('KM: '+(v.km||''),M+85,y);d.text('VEHICLE NO : '+(v.reg||''),M+125,y);
+  var def=b.gst;
+  d.autoTable({startY:y+4,margin:{left:M,right:M},theme:'grid',
+    head:[['S.NO','PARTICULARS','QTY','RATE','AMOUNT','SGST','CGST','TAX VALUE','VALUE']],
+    body:b.items.map((x,i)=>{var k=calc(x,def);return [String(i+1),x.name,String(x.qty),fmt(x.rate),fmt(k.amt),k.sg?fmt(k.sg):'',k.cg?fmt(k.cg):'',k.tax?fmt(k.tax):'',fmt(k.val)]}),
+    styles:{fontSize:9,cellPadding:2,lineColor:[150,150,150],lineWidth:.2,textColor:20},
+    headStyles:{fillColor:[238,238,238],textColor:20,fontStyle:'bold',fontSize:8,halign:'center'},
+    columnStyles:{0:{cellWidth:11,halign:'center'},2:{cellWidth:12,halign:'right'},3:{cellWidth:22,halign:'right'},4:{cellWidth:24,halign:'right'},5:{cellWidth:18,halign:'right'},6:{cellWidth:18,halign:'right'},7:{cellWidth:20,halign:'right'},8:{cellWidth:26,halign:'right'}}});
+  var tot=sumVal(b.items,def),adv=Number(b.adv)||0,ds=Number(b.disc)||0,ty=d.lastAutoTable.finalY+8;
+  if(ty>235){d.addPage();ty=20}
+  d.setFontSize(11);[['TOTAL',tot],['ADV',adv],['DISCOUNT',ds],['BALANCE',tot-adv-ds]].forEach((r,i)=>{var yy=ty+i*7;d.setFont('helvetica','bold');d.text(r[0],W-85,yy);d.text(fmt(r[1]),W-M,yy,{align:'right'});d.setDrawColor(150);d.line(W-88,yy+2,W-M,yy+2)});
+  var qi=b.qr?qrInfo(b):{mode:''},mx=null;
+  if(qi.mode==='upi'){mx=qrMods(qi.url);if(!mx)qi.mode=S.set.qr?'img':''}
+  if(qi.mode==='upi'){var qs=34,cl=qs/(mx.length+4);d.setFillColor(0,0,0);
+    mx.forEach((r,i)=>r.forEach((k,j)=>{if(k)d.rect(M+(j+2)*cl-.01,ty-4+(i+2)*cl-.01,cl+.02,cl+.02,'F')}));
+    d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(90);d.text('Scan to pay',M+qs/2,ty-4+qs+3,{align:'center'});d.setFont('helvetica','bold');d.text('Rs. '+fmt(qi.bal),M+qs/2,ty-4+qs+7,{align:'center'});d.setTextColor(0)}
+  else if(qi.mode==='img'){try{var qh=32,qw=Math.min(45,qh*(S.set.qrw||1)/(S.set.qrh||1));d.addImage(S.set.qr,'PNG',M,ty-4,qw,qh);d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(90);d.text('Scan to pay',M+qw/2,ty+qh,{align:'center'});d.setTextColor(0)}catch(e){}}
+  d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(110);d.text('Thank you for visiting.',M,ty+(qi.mode==='upi'?44:qi.mode?40:30));
+  dl('bill-'+String(b.no).replace(/[^A-Za-z0-9\-]/g,'')+(v.reg?'-'+String(v.reg).replace(/[^A-Za-z0-9]/g,''):'')+'.pdf',d.output('blob'),done)}
+function qbSampleFile(){
+  if(!window.XLSX){msg='The Excel maker did not load. Check your internet connection and reload.';render();return}
+  var st=S.set,g=[],n=(r,c,v,f)=>{while(g.length<=r)g.push([]);g[r][c]=f?{t:'n',v:v,f:f}:v};
+  n(3,1,gname().toUpperCase());n(4,1,st.tag||'A/C, ELECTRICAL WORKS, COMPUTER DIAGNOSTIC, GENERAL SERVICE');n(5,1,st.addr||'Garage address');n(6,1,'E mail ID- '+(st.mail||'garage@example.com'));n(7,1,'MOBILE NO: '+(st.phone||'9999999999'));
+  n(8,1,'TO:');n(8,8,'2026-2027');n(9,2,'MR.SETHURAMAN');n(9,7,'GSTIN: '+(st.gstin||'33XXXXX0000X1Z1'));
+  n(10,2,7538865800);n(10,7,'INVOICE NO : '+defNo());n(11,7,'DATE :');n(11,8,fmtDate(todayISO()));n(12,7,'PAYMENT  MODE');n(12,9,'BANK');n(13,7,st.pay||'GPAY NO : 9999999999');
+  n(15,2,'VEHICLE MODEL : SANTRO');n(15,3,'KM: ');n(15,4,'VEHICLE NO :   ');
+  ['S.NO','PARTICULARS','QTY','RATE','AMOUNT','SGST','CGST','TAX VALUE','VALUE'].forEach((h,i)=>n(16,1+i,h));
+  [['HEAD LIGHT',2,2525],['GEESONIC LED BULB',1,5350],['COOLANT',3,300],['LABOUR CHARGES',1,1300]].forEach((it,i)=>{var r=17+i,e=r+1;n(r,1,i+1);n(r,2,it[0]);n(r,3,it[1]);n(r,4,it[2]);n(r,5,it[1]*it[2],'E'+e+'*D'+e);n(r,9,it[1]*it[2],'F'+e)});
+  var tt=2*2525+5350+3*300+1300;n(32,7,'TOTAL');n(32,9,tt,'SUM(J18:J32)');n(33,7,'ADV');n(33,9,2000);n(34,7,'BALANCE');n(34,9,tt-2000,'J33-J34');
+  var ws=XLSX.utils.aoa_to_sheet(g),M=(r1,c1,r2,c2)=>({s:{r:r1,c:c1},e:{r:r2,c:c2}});
+  ws['!merges']=[M(3,1,3,9),M(4,1,4,9),M(5,1,5,9),M(6,1,6,9),M(7,1,7,9),M(8,3,8,5),M(8,8,8,9),M(9,7,9,9),M(10,7,10,9),M(11,8,11,9),M(12,7,12,8),M(13,7,13,9),M(32,7,32,8),M(33,7,33,8)];
+  ws['!cols']=[{wch:2},{wch:7},{wch:30},{wch:8},{wch:12},{wch:14},{wch:10},{wch:10},{wch:14},{wch:14}];
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+  var buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});dl('sample_bill.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+function qrFile(f){if(!f)return;if(!/^image\//.test(f.type)){msg='Please choose an image file (PNG or JPG).';render();return}
+  var rd=new FileReader();rd.onerror=()=>{msg='That image could not be read.';render()};
+  rd.onload=()=>{var im=new Image();im.onerror=()=>{msg='That image could not be read.';render()};
+    im.onload=()=>{var k=Math.min(1,500/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*k));cv.height=Math.max(1,Math.round(im.height*k));
+      var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);
+      S.set.qr=cv.toDataURL('image/png');S.set.qrw=cv.width;S.set.qrh=cv.height;qb.qr=true;msg='Payment QR saved. It will print on bills.';save();render()};
+    im.src=rd.result};rd.readAsDataURL(f)}
+function nz(t){return String(t==null?'':t).toLowerCase().replace(/[^a-z0-9]/g,'')}
+function cellTxt(x){return String(x==null?'':x).trim()}
+function qbParse(a){
+  var hr=-1,i,j,H={};
+  for(i=0;i<a.length&&hr<0;i++){if(a[i].some(x=>['particulars','item','itemname','partname','description'].includes(nz(x))))hr=i}
+  if(hr<0){msg='Could not find the item table. The file needs a header row with PARTICULARS (or Item), QTY and RATE.';render();return}
+  a[hr].forEach((x,k)=>{var z=nz(x);if(['particulars','item','itemname','partname','description'].includes(z))H.n=k;else if(z==='qty'||z==='quantity')H.q=k;else if(z==='rate'||z==='price'||z==='mrp')H.r=k;else if(z==='sgst')H.s=k;else if(z==='cgst')H.c=k;else if(z==='gst'||z==='gstpercent'||z==='gst%')H.g=k});
+  var items=[],skip=0;
+  for(i=hr+1;i<a.length;i++){var row=a[i];if(row.some(x=>nz(x)==='total'))break;
+    var nm=cellTxt(row[H.n]);if(!nm){if(row.some(x=>cellTxt(x)))skip++;continue}
+    var q=parseFloat(row[H.q]);if(!(q>0))q=1;var r=parseFloat(row[H.r]);
+    if(isNaN(r)){var sp=S.stock.find(x=>x.name.toLowerCase()===nm.toLowerCase());r=sp?sp.price:0}
+    var it={name:nm,qty:q,rate:r},sg=parseFloat(row[H.s]),cg=parseFloat(row[H.c]),gp=parseFloat(row[H.g]);
+    if(sg>0&&cg>0&&q*r>0)it.gst=Math.round((sg+cg)/(q*r)*10000)/100;else if(gp>=0)it.gst=gp;
+    items.push(it)}
+  /* details printed above/below the table */
+  var found=[];
+  function after(row,k){for(var c=k+1;c<row.length;c++){if(cellTxt(row[c]))return cellTxt(row[c])}return ''}
+  function tail(t,re){var m=t.match(re);return m?m[1].trim():null}
+  for(i=0;i<a.length;i++){var row=a[i];
+    for(j=0;j<row.length;j++){var t=cellTxt(row[j]),v;if(!t)continue;
+      if((v=tail(t,/^vehicle\s*model\s*:?\s*(.*)$/i))!==null){if(v){qb.model=v;found.push('vehicle model')}}
+      else if((v=tail(t,/^vehicle\s*no\s*\.?\s*:?\s*(.*)$/i))!==null){if(v){qb.reg=v.toUpperCase();found.push('vehicle no')}}
+      else if((v=tail(t,/^km\s*:\s*(.*)$/i))!==null){if(v){qb.km=v;found.push('KM')}}
+      else if((v=tail(t,/^invoice\s*no\s*\.?\s*:?\s*(.*)$/i))!==null){if(v){qb.no=v;found.push('invoice no')}}
+      else if(nz(t)==='date'||nz(t)==='date:'){var dv=row[j+1],dt=after(row,j);if(dt){var iso=dmyToISO(dt)||(/^\d{4}-\d\d-\d\d$/.test(dt)?dt:'');if(iso){qb.date=iso;found.push('date')}}}
+      else if(/^date\s*:\s*\S/i.test(t)){var iso2=dmyToISO(tail(t,/^date\s*:\s*(.*)$/i));if(iso2){qb.date=iso2;found.push('date')}}
+      else if(nz(t)==='paymentmode'){var pm=after(row,j);if(pm){qb.pay=pm;found.push('payment mode')}}
+      else if(nz(t)==='adv'||nz(t)==='advance'){var av=parseFloat(after(row,j));if(av>=0){qb.adv=av;found.push('advance')}}
+      else if(nz(t)==='to'&&a[i+1]){var nm2=a[i+1].map(cellTxt).find(x=>x),ph=a[i+2]?a[i+2].map(cellTxt).find(x=>x):'';
+        if(nm2){qb.name=nm2;found.push('customer')}if(ph&&/^[\d\s+\-]{7,}$/.test(ph)){qb.phone=ph.replace(/\s+/g,'');found.push('phone')}}}}
+  if(qb.phone){var mc=S.customers.find(c=>phoneD(c.phone)===phoneD(qb.phone));if(mc)qb.cid=mc.id}
+  qb.items=items;
+  msg='Imported '+items.length+' item'+(items.length===1?'':'s')+(skip?' ('+skip+' rows skipped, no particulars)':'')+(found.length?'. Also filled: '+found.filter((x,k,z)=>z.indexOf(x)===k).join(', '):'')+'. Please check the details below.';render()}
+function qbFile(f){if(!f)return;var ext=f.name.split('.').pop().toLowerCase(),rd=new FileReader();
+  rd.onerror=()=>{msg='That file could not be read.';render()};
+  if(ext==='csv'||ext==='txt'){rd.onload=()=>qbParse(csvAoa(rd.result));rd.readAsText(f)}
+  else if(window.XLSX){rd.onload=()=>{try{var wb=XLSX.read(rd.result,{type:'array'});qbParse(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}))}catch(e){msg='That Excel file could not be read. Save it as CSV and try again.';render()}};rd.readAsArrayBuffer(f)}
+  else{msg='The Excel reader did not load. Save the sheet as CSV and import that instead.';render()}}
+function qrNote(){var i=qrInfo(qbBill());
+  if(i.bad)return '<p class="rd" style="margin-top:0">The UPI ID saved in Settings looks wrong, so an amount QR cannot be made. It should look like name@bank.</p>';
+  if(!S.set.upi)return '<p class="mu" style="margin-top:0">To show the bill amount inside the customer’s payment app, add your UPI ID in Settings. Then each bill gets its own QR with the balance filled in.</p><button class="btn g s" data-go="set">Open Settings</button>';
+  return i.mode==='upi'?`<p style="margin-top:0">Amount QR is on. Scanning it asks for <b>${inr(i.bal)}</b> (balance) to <b>${esc(S.set.upi)}</b>.</p>`:'<p class="mu" style="margin-top:0">Amount QR needs a balance above zero. Until then the backup image is used.</p>'}
+function vQBPrev(){var b=qbBill(),def=b.gst,c=b.cust,v=b.veh,st=S.set,i=qrInfo(b),tot=sumVal(b.items,def),mx=i.mode==='upi'?qrMods(i.url):null;
+  var rows=b.items.map((x,n)=>{var k=calc(x,def);return `<tr><td>${n+1}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${fmt(x.rate)}</td><td class="n">${fmt(k.amt)}</td><td class="n">${k.tax?fmt(k.sg):''}</td><td class="n">${k.tax?fmt(k.cg):''}</td><td class="n">${k.tax?fmt(k.tax):''}</td><td class="n">${fmt(k.val)}</td></tr>`}).join('');
+  var qh=(i.mode==='upi'&&mx)?`<div style="text-align:center">${qrSVG(mx,130)}<div><small>Scan to pay</small><br><b>Rs. ${fmt(i.bal)}</b></div></div>`:(i.mode==='img'&&b.qr?`<div style="text-align:center"><img src="${S.set.qr}" alt="Payment QR" style="width:120px;height:auto"><div><small>Scan to pay</small></div></div>`:'');
+  var warn=(b.qr&&!qh)?'<p class="mu">No QR will be printed. Add a UPI ID in Settings or upload a QR image.</p>':'';
+  return `<div class="card"><div class="q"><button class="btn g" data-a="qbBack">Back to edit</button><button class="btn" data-a="qbPdf">Download PDF bill</button></div><p style="margin:10px 0 0">Check the amounts below. Balance to collect: <b>${inr(i.bal)}</b>${i.mode==='upi'?' (this is the amount the QR will ask for)':''}.</p>${warn}</div>
+  <div class="bill"><div style="text-align:center"><h3>${esc(gname()).toUpperCase()}</h3>${[st.tag,st.addr,st.mail?'E mail ID- '+st.mail:'',st.phone?'MOBILE NO: '+st.phone:''].filter(Boolean).map(t=>'<div>'+esc(t)+'</div>').join('')}</div><hr>
+  <div class="bh"><div><b>TO:</b><br>${esc(c.name)}<br>${esc(c.phone)}</div><div class="br">${b.year}<br>${st.gstin?'GSTIN: '+esc(st.gstin)+'<br>':''}INVOICE NO : ${esc(b.no)}<br>DATE : ${esc(b.date)}${b.pay?'<br>PAYMENT MODE : '+esc(b.pay):''}${st.pay?'<br>'+esc(st.pay):''}</div></div>
+  <div class="bm"><span>VEHICLE MODEL : ${esc(v.model)}</span><span>KM: ${esc(v.km)}</span><span>VEHICLE NO : ${esc(v.reg)}</span></div>
+  <div class="tw"><table style="min-width:520px"><tr><th>S.NO</th><th>PARTICULARS</th><th class="n">QTY</th><th class="n">RATE</th><th class="n">AMOUNT</th><th class="n">SGST</th><th class="n">CGST</th><th class="n">TAX VALUE</th><th class="n">VALUE</th></tr>${rows}</table></div>
+  <div class="bh" style="margin-top:14px;align-items:flex-start"><div>${qh}</div><table style="max-width:260px;margin:0"><tr><td><b>TOTAL</b></td><td class="n">${fmt(tot)}</td></tr><tr><td><b>ADV</b></td><td class="n">${fmt(b.adv)}</td></tr><tr><td><b>DISCOUNT</b></td><td class="n">${fmt(b.disc)}</td></tr><tr class="tt"><td>BALANCE</td><td class="n">${fmt(i.bal)}</td></tr></table></div><p class="bf">Thank you for visiting.</p></div>`}
+function qi(k,label,type,ph,extra){return `<label>${label}<input data-q="${k}" type="${type||'text'}" value="${esc(qb[k])}" placeholder="${esc(ph||'')}"${extra||''}></label>`}
+function vQB(){
+  var co='<option value="">Walk-in / type below</option>'+S.customers.map(c=>`<option value="${c.id}"${c.id===qb.cid?' selected':''}>${esc(c.reg)} – ${esc(c.name)}</option>`).join('');
+  var miss=[['name','Garage name'],['tag','Services line'],['addr','Address'],['mail','Email'],['phone','Mobile numbers'],['gstin','GSTIN'],['pay','GPay / payment line']].filter(x=>!S.set[x[0]]).map(x=>x[1]);
+  var rows=qb.items.map((x,i)=>{var k=calc(x,qb.gst);return `<tr><td>${i+1}</td><td>${esc(x.name)}</td><td>${x.qty}</td><td>${inr(x.rate)}</td><td>${inr(k.amt)}</td><td>${k.tax?inr(k.sg):'–'}</td><td>${k.tax?inr(k.cg):'–'}</td><td>${inr(k.val)}</td><td><button class="btn d s" data-a="qbRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">Remove</button></td></tr>`}).join('');
+  return note()+`<div class="card"><h2>Import bill</h2><p class="mu" style="margin-top:0">Import a bill file in the sample format (CSV or Excel). It fills the items, and also the customer, vehicle, invoice number, date, payment mode and advance when they are in the file. Then check or complete the sections below.</p>
+  <div class="q"><label class="btn fl">Import bill file<input id="impb" type="file" accept=".csv,.xlsx,.xls" hidden></label><button class="btn g" data-a="qbSample">Download sample file</button></div></div>
+  <div class="card"><h2>1. Garage header <small class="mu">(from Settings)</small></h2><div class="sp"><span class="mu">${miss.length?'Not filled in yet: '+esc(miss.join(', ')):'All header details are filled in.'}</span><button class="btn g s" data-go="set">Open Settings</button></div></div>
+  <div class="card"><h2>2. Invoice details</h2><div class="row">${qi('no','Invoice no','text',defNo())}${qi('date','Date','date')}<label>Payment mode<input data-q="pay" list="pm" value="${esc(qb.pay)}" placeholder="Cash, GPay, Bank"><datalist id="pm"><option>Cash</option><option>GPay</option><option>Bank</option><option>Card</option><option>Cheque</option></datalist></label><label>GST on items<select data-q="gst">${[0,5,12,18,28].map(g=>`<option value="${g}"${+qb.gst===g?' selected':''}>${g===0?'No GST':g+'% (SGST + CGST)'}</option>`).join('')}</select></label></div></div>
+  <div class="card"><h2>3. Customer</h2><div class="row"><label>Saved customer<select id="bc">${co}</select></label>${qi('name','Customer name','text','MR. NAME')}${qi('phone','Phone','tel','10 digits')}</div></div>
+  <div class="card"><h2>4. Vehicle</h2><div class="row">${qi('model','Vehicle model','text','SANTRO')}${qi('km','KM reading','text','')}${qi('reg','Vehicle no','text','TN 32 AB 1234')}</div></div>
+  <div class="card"><h2>5. Items</h2>${rows?`<div class="tw"><table><tr><th>S.No</th><th>Particulars</th><th>Qty</th><th>Rate</th><th>Amount</th><th>SGST</th><th>CGST</th><th>Value</th><th></th></tr>${rows}</table></div>`:'<div class="empty">No items yet. Import a file above or add them here.</div>'}
+  <div class="row" style="margin-top:10px"><label>Particulars<input id="ni" placeholder="Labour charges"></label><label>Qty<input id="nq" type="number" min="0" step="any" value="1"></label><label>Rate (₹)<input id="nr" type="number" min="0" step="any"></label><button class="btn g" data-a="qbAdd">Add item</button></div></div>
+  <div class="card"><h2>6. Advance, discount and total</h2><div class="row">${qi('adv','Advance paid (₹)','number','0',' min="0" step="any"')}${qi('disc','Discount (₹)','number','0',' min="0" step="any"')}</div><div class="sp" style="margin-top:12px"><span class="q" id="qs" style="gap:16px">${qbSum()}</span><span class="q"><button class="btn g" data-a="qbClear">Clear</button><button class="btn g" data-a="qbPrev"${qb.items.length?'':' disabled'}>Preview bill</button><button class="btn" data-a="qbPdf"${qb.items.length?'':' disabled'}>Download PDF bill</button></span></div></div>
+  <div class="card"><h2>7. Payment QR</h2>${qrNote()}<p class="mu">Backup QR image: used when no UPI ID is saved, or when the balance is zero. Upload a new image any time to change it.</p>${S.set.qr?`<div class="q" style="align-items:flex-start;gap:16px"><img src="${S.set.qr}" alt="Payment QR" style="width:120px;height:auto;background:#fff;border:1px solid var(--bd);border-radius:6px;padding:4px"><div class="q" style="flex-direction:column;align-items:flex-start"><label class="btn fl">Change QR image<input id="qrf" type="file" accept="image/*" hidden></label><button class="btn d" data-a="qrRm">Remove QR</button><label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input data-q="qr" type="checkbox" style="width:auto;margin:0"${qb.qr?' checked':''}>Print QR on this bill</label></div></div>`:`<label class="btn fl">Upload QR image<input id="qrf" type="file" accept="image/*" hidden></label>`}</div>`}
+/* Jobs and bills */
+function vJobs(){
+  var co=S.customers.map(c=>`<option value="${c.id}">${esc(c.reg)} – ${esc(c.name)}</option>`).join(''),
+  po=S.stock.filter(p=>p.qty>0).map(p=>`<option value="${p.id}">${esc(p.name)} (${p.qty} left, ${inr(p.price)})</option>`).join('');
+  var form=S.customers.length?`<div class="row"><label>Customer and vehicle<select id="jc">${co}</select></label><label>Work to do<input id="jw" placeholder="Oil change, brake pads"></label><label>Labour (₹)<input id="jl" type="number" min="0" value="0"></label></div>
+  <div class="row" style="margin-top:10px"><label>Add a part<select id="jp"><option value="">${po?'Choose part':'No parts in stock'}</option>${po}</select></label><label>Quantity<input id="jq" type="number" min="1" value="1"></label><button class="btn g" data-a="addPart">Add part to job</button></div><div id="dr"></div><button class="btn" data-a="saveJob">Create job card</button>`:'<div class="empty">Add a customer first, then create a job card.</div>';
+  return `<div class="card"><h2>New job card</h2>${form}</div><div class="card"><h2>${esc(tn('jobs'))}</h2><div id="jt">${jobTable()}</div></div>`}
+function jobTable(){var rows=S.jobs.slice().reverse().map(j=>{var c=cust(j.cid)||{name:'(deleted)',reg:''};
+  return `<tr><td>JC-${pad(j.no)}<br><small>${esc(j.date)}</small></td><td>${esc(c.reg)}<br><small>${esc(c.name)}</small></td><td>${esc(j.work)}<br><small>${j.parts.map(p=>esc(p.name)+' ×'+p.qty).join(', ')}</small></td><td>${inr(jobTotal(j))}</td><td><select data-st="${j.id}" style="margin:0">${['Open','In progress','Done'].map(s=>`<option${s===j.status?' selected':''}>${s}</option>`).join('')}</select></td><td>${j.status==='Done'?`<button class="btn s" data-a="bill" data-id="${j.id}">Bill</button> `:''}${dbtn('delJob',j.id)}</td></tr>`}).join('');
+  return rows?`<div class="tw"><table><tr><th>Job</th><th>Vehicle</th><th>Work and parts</th><th>Total</th><th>Status</th><th></th></tr>${rows}</table></div>`:'<div class="empty">No job cards yet.</div>'}
+function drawDraft(){var d=$('dr');if(!d)return;d.innerHTML=draft.length?`<div class="chips">${draft.map((p,i)=>`<span class="chip">${esc(p.name)} ×${p.qty} = ${inr(p.qty*p.price)} <button data-a="rmPart" data-i="${i}" aria-label="Remove">×</button></span>`).join('')}</div>`:''}
+function billBody(j){var c=cust(j.cid)||{name:'',phone:'',reg:'',model:''};
+  return `<div class="bill"><div class="bh"><div><h3>${esc(gname())}</h3><div>${esc(S.set.tag)}</div><div>${esc(S.set.addr)}</div><div>${esc(S.set.phone)}</div>${S.set.gstin?'<div>GSTIN: '+esc(S.set.gstin)+'</div>':''}</div><div class="br"><b>Bill JC-${pad(j.no)}</b><div>${esc(j.date)}</div></div></div>
+  <div class="bm"><div><small>Customer</small><br>${esc(c.name)}<br>${esc(c.phone)}</div><div><small>Vehicle</small><br>${esc(c.reg)}<br>${esc(c.model)}</div></div><div>Work: ${esc(j.work)}</div>
+  <table><tr><th>Particulars</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr>${j.parts.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.qty}</td><td class="n">${inr(p.price)}</td><td class="n">${inr(p.qty*p.price)}</td></tr>`).join('')}<tr><td colspan="3">Labour</td><td class="n">${inr(j.labour)}</td></tr><tr class="tt"><td colspan="3">Total</td><td class="n">${inr(jobTotal(j))}</td></tr></table><p class="bf">Thank you for visiting.</p></div>`}
+function vBill(){var j=S.jobs.find(x=>x.id===bid);if(!j)return '<div class="card">Bill not found.</div>';
+  return note()+`<div class="card"><div class="q"><button class="btn g" data-a="backJobs">Back to job cards</button><button class="btn" data-a="dlBill">Download PDF</button></div></div>`+billBody(j)}
+/* Settings */
+function vSet(){
+  return note()+`<div class="card"><h2>Garage details (shown on the top bar and bills)</h2><div class="row"><label>Garage name<input id="gn" value="${esc(S.set.garage)}" placeholder="Garage CRM"></label><label>Address<input id="ga" value="${esc(S.set.addr)}"></label><label>Services line<input id="gt" value="${esc(S.set.tag)}" placeholder="A/C, electrical works, general service"></label><label>Email<input id="gm" inputmode="email" value="${esc(S.set.mail)}"></label><label>Mobile numbers<input id="gp" value="${esc(S.set.phone)}" placeholder="7299248851, 9884774671"></label><label>GSTIN<input id="gs" value="${esc(S.set.gstin)}"></label><label>GPay / payment line<input id="gy" value="${esc(S.set.pay)}" placeholder="GPAY NO : 7299248851"></label><label>UPI ID (for amount QR)<input id="gu" value="${esc(S.set.upi)}" placeholder="name@okaxis"></label><label>Invoice prefix<input id="gx" value="${esc(S.set.pfx)}" placeholder="LAC-E/"></label><button class="btn" data-a="saveGarage">Save details</button></div></div>
+  <div class="card"><h2>Tab names</h2><div class="row">${['dash','cust','stock','jobs'].map(k=>`<label>${esc(tabs.find(t=>t[0]===k)[1])}<input id="tn_${k}" value="${esc(S.set.tabs[k])}" placeholder="${esc(tabs.find(t=>t[0]===k)[1])}"></label>`).join('')}<button class="btn" data-a="saveTabs">Save names</button></div></div>
+  <div class="card"><h2>Authorised persons (get low-stock alerts)</h2><div class="row"><label>Name<input id="an"></label><label>Phone (WhatsApp)<input id="ap" inputmode="tel" placeholder="10 digits or with country code"></label><label>Email<input id="ae" inputmode="email"></label><button class="btn" data-a="addAuth">Add person</button></div>
+  <div style="margin-top:10px">${S.auth.length?S.auth.map(a=>`<div class="sp"><span>${esc(a.name)} <small class="mu">${esc(a.phone)} ${esc(a.email)}</small></span>${dbtn('delAuth',a.id)}</div>`).join(''):'<div class="empty">No authorised persons yet.</div>'}</div></div>`}
+var A={
+  addCust:()=>{},
+  saveCust:()=>{var n=val('cn');if(!n||!val('cr')){$('cn').focus();return}
+    var o={name:n,phone:val('cp'),reg:val('cr').toUpperCase(),model:val('cm'),notes:val('cx')},c=cust(ec);
+    if(c)Object.assign(c,o);else S.customers.push(Object.assign({id:uid()},o));ec='';save();render()},
+  editCust:e=>{ec=e.dataset.id;render();window.scrollTo(0,0)},
+  cancelEdit:()=>{ec='';render()},
+  delCust:e=>{var id=e.dataset.id;del(id,()=>{if(ec===id)ec='';S.customers=S.customers.filter(c=>c.id!==id);save();render()})},
+  saveStock:()=>{var n=val('sn');if(!n){$('sn').focus();return}
+    var o={name:n,sku:val('sk'),qty:Math.max(0,parseInt(val('sq'),10)||0),price:+val('sp')||0},p=part(es);
+    if(p)Object.assign(p,o);else S.stock.push(Object.assign({id:uid()},o));es='';save();render()},
+  editStock:e=>{es=e.dataset.id;render();window.scrollTo(0,0)},
+  cancelStock:()=>{es='';render()},
+  delStock:e=>{var id=e.dataset.id;del(id,()=>{if(es===id)es='';S.stock=S.stock.filter(p=>p.id!==id);save();render()})},
+  adj:e=>{var p=part(e.dataset.id);p.qty=Math.max(0,p.qty+ +e.dataset.d);save();render()},
+  dlSample:()=>dl('stock-sample.csv','Part name,Part code,Quantity,Price\nBrake pad,BP-101,12,850\nEngine oil 1L,EO-5W30,20,520\nAir filter,AF-220,3,340\n'),
+  addPart:()=>{var p=part($('jp').value),q=+$('jq').value||1;if(!p)return;
+    var used=draft.filter(x=>x.id===p.id).reduce((a,x)=>a+x.qty,0);if(used+q>p.qty){q=p.qty-used;if(q<1)return}
+    draft.push({id:p.id,name:p.name,qty:q,price:p.price});drawDraft()},
+  rmPart:e=>{draft.splice(+e.dataset.i,1);drawDraft()},
+  saveJob:()=>{var w=val('jw');if(!w){$('jw').focus();return}
+    var jid=uid(),jc=cust($('jc').value)||{},dt=new Date().toLocaleDateString('en-IN');
+    draft.forEach(d=>{var p=part(d.id);if(p)p.qty=Math.max(0,p.qty-d.qty);S.log.push({id:uid(),jid:jid,date:dt,name:d.name,qty:d.qty,reg:jc.reg||'',cname:jc.name||'',work:w})});
+    S.jobs.push({id:jid,no:++S.seq,cid:$('jc').value,work:w,labour:+val('jl')||0,parts:draft,status:'Open',date:dt});draft=[];save();render()},
+  delJob:e=>{var id=e.dataset.id;del(id,()=>{var j=S.jobs.find(x=>x.id===id);
+    if(j&&j.status!=='Done'){j.parts.forEach(d=>{var p=part(d.id);if(p)p.qty+=d.qty});S.log=S.log.filter(l=>l.jid!==id)}
+    S.jobs=S.jobs.filter(x=>x.id!==id);save();render()})},
+  bill:e=>{bid=e.dataset.id;view='bill';msg='';render();window.scrollTo(0,0)},
+  backJobs:()=>{view='jobs';msg='';render()},
+  dlBill:()=>{var j=S.jobs.find(x=>x.id===bid);if(!j)return;var c=cust(j.cid)||{name:'',phone:'',reg:'',model:''},it=j.parts.map(p=>({name:p.name,qty:p.qty,rate:p.price}));
+    if(Number(j.labour))it.push({name:'LABOUR CHARGES',qty:1,rate:Number(j.labour)});
+    var iso=dmyToISO(j.date)||todayISO();
+    savePDF({no:'JC-'+pad(j.no),year:fyOf(iso),date:fmtDate(iso),cust:c,veh:{model:c.model,reg:c.reg},items:it,gst:0,pay:'',adv:0,disc:0,qr:true})},
+  qbRm:e=>{qb.items.splice(+e.dataset.i,1);render()},
+  qbClear:()=>{qb=newQB();render()},
+  qbAdd:()=>{var n=val('ni');if(!n){$('ni').focus();return}
+    qb.items.push({name:n,qty:+val('nq')||1,rate:+val('nr')||0});render()},
+  qbSample:()=>qbSampleFile(),
+  qrRm:()=>{delete S.set.qr;delete S.set.qrw;delete S.set.qrh;msg='Payment QR removed.';save();render()},
+  qbPdf:()=>{if(!qb.items.length)return;savePDF(qbBill(),()=>{S.qseq++;qb.no='';view='qb';save();render();window.scrollTo(0,0)})},
+  qbPrev:()=>{if(!qb.items.length)return;view='qbprev';msg='';render();window.scrollTo(0,0)},
+  qbBack:()=>{view='qb';render();window.scrollTo(0,0)},
+  saveGarage:()=>{S.set.garage=val('gn');S.set.addr=val('ga');S.set.phone=val('gp');S.set.tag=val('gt');S.set.mail=val('gm');S.set.gstin=val('gs');S.set.pay=val('gy');S.set.pfx=val('gx');S.set.upi=val('gu');msg=(S.set.upi&&!UPIRE.test(S.set.upi))?'Details saved, but the UPI ID looks wrong. It should look like name@bank.':'Garage details saved.';save();render()},
+  saveTabs:()=>{['dash','cust','stock','jobs'].forEach(k=>{S.set.tabs[k]=val('tn_'+k)});msg='Tab names saved.';save();render()},
+  addAuth:()=>{var n=val('an');if(!n||(!val('ap')&&!val('ae'))){$('an').focus();return}
+    S.auth.push({id:uid(),name:n,phone:val('ap'),email:val('ae')});msg='';save();render()},
+  delAuth:e=>{var id=e.dataset.id;del(id,()=>{S.auth=S.auth.filter(a=>a.id!==id);save();render()})},
+  copyMsg:e=>{var t=$('am');t.select();try{navigator.clipboard.writeText(t.value).then(()=>{e.textContent='Copied'},()=>{})}catch(x){}try{document.execCommand('copy')}catch(x){}}
+};
+document.addEventListener('click',e=>{
+  var g=e.target.closest('[data-go]');if(g){view=g.dataset.go;armed='';msg='';render();window.scrollTo(0,0);return}
+  var a=e.target.closest('[data-a]');if(a&&A[a.dataset.a])A[a.dataset.a](a)});
+document.addEventListener('change',e=>{
+  if(e.target.id==='imp'){doImport(e.target.files[0]);e.target.value='';return}
+  if(e.target.id==='qrf'){qrFile(e.target.files[0]);e.target.value='';return}
+  if(e.target.dataset&&e.target.dataset.q==='qr'){qb.qr=e.target.checked;return}
+  if(e.target.id==='impb'){qbFile(e.target.files[0]);e.target.value='';return}
+  if(e.target.id==='bc'){var cc=cust(e.target.value);qb.cid=e.target.value;if(cc){qb.name=cc.name;qb.phone=cc.phone;qb.model=cc.model;qb.reg=cc.reg}render();return}
+  var id=e.target.dataset.st;if(!id)return;S.jobs.find(j=>j.id===id).status=e.target.value;save();$('jt').innerHTML=jobTable()});
+document.addEventListener('input',e=>{
+  var qk=e.target.dataset&&e.target.dataset.q;if(qk){var qv=e.target.value;if(qk==='qr')return;qb[qk]=(qk==='adv'||qk==='disc')?(+qv||0):qv;if(qk==='gst'){qb.gst=+qv||0;render()}else if((qk==='adv'||qk==='disc')&&$('qs'))$('qs').innerHTML=qbSum();return}
+    if(e.target.id==='cs'){cq=e.target.value;$('cl').innerHTML=custList()}
+  if(e.target.id==='ss'){sq=e.target.value;$('sl').innerHTML=stockList()}
+  if(e.target.id==='ls'){lq=e.target.value;$('ll').innerHTML=logList()}});
+render();
+</script></body></html>
